@@ -90,7 +90,9 @@ class LTPLE_Domains {
 
 		add_filter('ltple_preview_post_url', array($this,'filter_preview_user_profile_link'),99999,2 );
 
-		add_filter('ltple_profile_redirect', array( $this, 'redirect_profile' ),99999);
+        add_filter('ltple_share_storage_link', array($this,'filter_share_storage_link'),99999,2 );
+		
+        add_filter('ltple_profile_redirect', array( $this, 'redirect_profile' ),99999);
 		
 		add_filter('ltple_profile_disclaimer', array( $this, 'set_user_disclaimer' ),0);
 		
@@ -133,10 +135,6 @@ class LTPLE_Domains {
 		
 		add_action('ltple_before_social_icons', array( $this, 'get_social_icons'));		
 		
-		// Custom template path
-		
-		add_filter('template_include', array( $this, 'template_path'), 1 );	
-			
 		// add user attributes
 		
 		add_filter('ltple_user_loaded', array( $this, 'add_user_attribute'));	
@@ -704,7 +702,7 @@ class LTPLE_Domains {
 		parse_str($_SERVER['QUERY_STRING'],$args);
 
 		// is editor preview
-
+        
 		if( !empty($args['preview']) ){
 			
 			if( $args['preview'] == 'ltple' )
@@ -771,7 +769,7 @@ class LTPLE_Domains {
 		}
 		
 		$url = remove_query_arg('pr',$url);
-		
+
 		if( $url != $this->parent->urls->current ){
 			
 			wp_redirect($url);
@@ -994,11 +992,6 @@ class LTPLE_Domains {
 		}
 	
 		return $site_name;
-	}
-		
-	public function template_path( $template_path ){
-		
-		return $template_path;
 	}
 	
 	public function get_editor_preview_url($preview_url,$post_id){
@@ -1294,7 +1287,7 @@ class LTPLE_Domains {
 			
 		},99999);
 
-		add_action( 'template_include', function($template){
+		add_action('template_include', function($template){
 			
 			if( $this->parent->profile->id > 0 ){
 				
@@ -1747,7 +1740,17 @@ class LTPLE_Domains {
 		
 		return $url;
 	}
-	
+
+    public function filter_share_storage_link($url,$folder){
+			
+        if( $domain = $this->get_primary_domain($folder->post_author) ){
+            
+            $url = str_replace($this->parent->urls->primary,$domain,$url);
+        }
+
+        return $url;
+	}
+
 	public function filter_preview_profile_tab($tab,$layer_type){
 		
 		$storage = $this->get_user_site_storages();
