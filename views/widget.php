@@ -16,7 +16,7 @@
 				
 				echo'</p>';
 				
-				echo'<form action="' . $this->parent->urls->current . '" method="post">';
+				echo'<form action="' . apply_filters('rew_post_request_url',$this->parent->urls->current) . '" method="post">';
 					
 					echo'<input type="hidden" name="output" value="'.$output.'" />';
 					

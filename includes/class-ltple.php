@@ -293,7 +293,7 @@ class LTPLE_Domains {
 		
 		add_filter('ltple_dashboard_manage_sidebar',function($section,$currentTab,$output){
 
-			$section .= '<li><a href="'.$this->parent->urls->domains . '"><span class="fa fa-globe"></span> Website</a></li>';
+			$section .= '<li><a href="'.$this->parent->urls->domains . '"><span class="fa fa-globe"></span> My Domain</a></li>';
 	
 			return $section;
 			
@@ -2075,13 +2075,9 @@ class LTPLE_Domains {
 			$domain_amount = 0;
 		}
 		
-		if( $domain_amount == 1 ){
+		if( $domain_amount > 0 ){
 			
-			$content .= '+' . $domain_amount . ' domain' . '</br>';
-		}
-		elseif( $domain_amount > 1 ){
-			
-			$content .= '+' . $domain_amount . ' domains' . '</br>';
+			$content .= '<b>domains:</b> +' . $domain_amount . ' domain' . '</br>';
 		}
 		
 		// display subdomain amount
@@ -2091,13 +2087,9 @@ class LTPLE_Domains {
 			$subdomain_amount = 0;
 		}			
 		
-		if( $subdomain_amount == 1 ){
+		if( $subdomain_amount > 0 ){
 			
-			$content .= '+' . $subdomain_amount . ' subdomain' . '</br>';
-		}
-		elseif( $subdomain_amount > 1 ){
-			
-			$content .= '+' . $subdomain_amount . ' subdomains' . '</br>';
+			$content .= '<b>subdomains:</b> +' . $subdomain_amount . '</br>';
 		}
 
 		return $content;
