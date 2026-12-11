@@ -287,9 +287,17 @@ class LTPLE_Domains {
 			$storages['user-theme'] 	= 'Theme';
 			$storages['user-profile'] 	= 'Home Page';
 			$storages['user-page'] 		= 'Static Page';
-			
+
 			return $storages;
-		});	
+		});
+
+		// versions of the site storages, the layer storages above are versioned by the client
+
+		add_filter('ltple_versioned_post_types',function($post_types){
+
+			return array_values(array_unique(array_merge($post_types,array_values($this->get_user_site_storages()))));
+
+		},10,1);
 		
 		add_filter('ltple_dashboard_manage_sidebar',function($section,$currentTab,$output){
 
