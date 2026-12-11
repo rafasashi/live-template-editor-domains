@@ -23,6 +23,8 @@ class LTPLE_Domains {
 
 	var $profile_domain_key = 'profileDomainId'; // user-profile meta, id of the user-domain serving it
 	var $userProfiles = array();
+	var $profile_heading_key = 'profileHideHeading';
+	var $profile_nav_key = 'profileNav';
 
 	var $uri 	= '';
 	var $tab 	= '';
@@ -529,6 +531,10 @@ class LTPLE_Domains {
 
 		add_filter('ltple_profile_home_notice', array($this,'get_profile_home_notice'),10,2);
 
+		add_filter('ltple_profile_layout', array($this,'filter_profile_layout'),10,3);
+
+		add_action('ltple_edit_layer', array($this,'save_profile_layout'),10,2);
+
 		add_filter('ltple_list_user-profile_fields', function($fields){
 
 			// domain column before the actions
@@ -579,6 +585,37 @@ class LTPLE_Domains {
 						'label'			=> 'Serve on',
 						'options'		=> array( '' => 'None' ) + $this->get_user_domain_options($post->post_author),
 						'description'	=> 'Domain or subdomain serving this home page. The home page previously served on it is detached.',
+					);
+
+					// layout
+
+					$layout_metabox = array(
+
+						'name' 		=> 'layout',
+						'title' 	=> 'Layout',
+						'screen'	=> array($post->post_type),
+						'context' 	=> 'advanced',
+						'frontend'	=> true,
+					);
+
+					LTPLE_Client::instance()->layer->userFields[] = array(
+
+						'metabox' 		=> $layout_metabox,
+						'type'			=> 'switch',
+						'id'			=> $this->profile_heading_key,
+						'name'			=> $this->profile_heading_key,
+						'label'			=> 'Hide profile heading',
+						'description'	=> 'The banner, avatar and name above the page are not rendered.',
+					);
+
+					LTPLE_Client::instance()->layer->userFields[] = array(
+
+						'metabox' 		=> $layout_metabox,
+						'type'			=> 'select',
+						'id'			=> $this->profile_nav_key,
+						'name'			=> $this->profile_nav_key,
+						'label'			=> 'Navigation',
+						'options'		=> LTPLE_Client::instance()->profile->get_nav_positions(),
 					);
 				}
 
@@ -1413,6 +1450,34 @@ class LTPLE_Domains {
 
 				delete_post_meta($id,$this->profile_domain_key);
 			}
+		}
+	}
+
+	public function filter_profile_layout($layout,$user_id,$tab){
+
+		if( $tab == 'home' && ( $profile = $this->get_user_profile($user_id) ) && $this->is_profile_visible($profile) ){
+
+			if( get_post_meta($profile->ID,$this->profile_heading_key,true) == 'on' ){
+
+				$layout['heading'] = false;
+			}
+
+			if( $nav = get_post_meta($profile->ID,$this->profile_nav_key,true) ){
+
+				$layout['nav'] = $nav;
+			}
+		}
+
+		return $layout;
+	}
+
+	public function save_profile_layout($post_id,$post){
+
+		// an unchecked switch is not posted, the generic save would keep it on
+
+		if( $post->post_type == 'user-profile' && isset($_POST[$this->profile_nav_key]) ){
+
+			update_post_meta($post_id,$this->profile_heading_key,( !empty($_POST[$this->profile_heading_key]) ? 'on' : 'off' ));
 		}
 	}
 
