@@ -20,7 +20,10 @@ class LTPLE_Domains {
 	var $disclaimer			= '';
 	var $currentDomain		= null;
 	var $userDomains		= array();
-	
+
+	var $profile_domain_key = 'profileDomainId'; // user-profile meta, id of the user-domain serving it
+	var $userProfiles = array();
+
 	var $uri 	= '';
 	var $tab 	= '';
 	var $slug 	= '';
@@ -330,56 +333,9 @@ class LTPLE_Domains {
 			
 			$section .= '<li'.( ($currentTab == 'default' || $currentTab == 'urls') ? ' class="active"' : '' ).'><a href="'.$this->parent->urls->domains . '"><span class="fas fa-sign"></span> Domain Name</a></li>';
 
-			$section .='<li'.( $currentTab == 'home-page' ? ' class="active"' : '' ).'>';
-				
-				if( $layer = $this->get_user_profile($ltple->user->ID) ){
+			// home pages, each can be attached to a domain from its settings
 
-					$section .='<a href="'.$layer->urls['edit'].'">'.PHP_EOL;
-						
-						$section .='<span class="fa fa-house-user"></span> Home Page'.PHP_EOL;
-					
-					$section .='</a>'.PHP_EOL;
-				}
-				else{
-					
-					$gallery_url = add_query_arg( array(
-					
-						'output' 	=> 'widget',
-						
-					),$ltple->urls->gallery . '?layer[default_storage]=user-profile');
-					
-					$modal_id='modal_'.md5($gallery_url);
-
-						$section .='<a href="#" data-toggle="modal" data-target="#'.$modal_id.'">'.PHP_EOL;
-							
-							$section .='<span class="fa fa-house-user"></span> Home Page'.PHP_EOL;
-						
-						$section .='</a>'.PHP_EOL;
-
-					$section .='<div class="modal fade" id="'.$modal_id.'" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">'.PHP_EOL;
-						
-						$section .='<div class="modal-dialog modal-full" role="document">'.PHP_EOL;
-							
-							$section .='<div class="modal-content">'.PHP_EOL;
-							
-								$section .='<div class="modal-header">'.PHP_EOL;
-									
-									$section .='<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>'.PHP_EOL;
-									
-									$section .='<h4 class="modal-title text-left" id="myModalLabel">New Project</h4>'.PHP_EOL;
-								
-								$section .='</div>'.PHP_EOL;
-							  
-								$section .= '<iframe data-src="'.$gallery_url.'" style="display:block;position:relative;width:100%;top:0;bottom: 0;border:0;height:calc( 100vh - 50px );"></iframe>';
-							  
-							$section .='</div>'.PHP_EOL;
-							
-						$section .='</div>'.PHP_EOL;
-						
-					$section .='</div>'.PHP_EOL;
-				}
-
-			$section .='</li>';	
+			$section .='<li'.( ( $currentTab == 'home-page' || $currentTab == 'user-profile' ) ? ' class="active"' : '' ).'><a href="'.$this->parent->urls->profile . '?list=user-profile"><span class="fa fa-house-user"></span> Home Pages</a></li>';
 			
 			return $section;
 			
@@ -565,22 +521,79 @@ class LTPLE_Domains {
 			if( $ltple->profile->tab == 'home' ){
 				
 				if( $profile = $this->get_user_profile($ltple->profile->id) ){
-					
-					if( $profile->post_status == 'publish' ){
-					
+
+					if( $this->is_profile_visible($profile) ){
+
 						$post = $profile;
 					}
 				}
 			}
-			
+
 			return $post;
-			
+
 		},9999,1);
-		
+
+		// home pages attached to a domain (profileDomainId), one per domain
+
+		add_action('added_post_meta', array($this,'sync_profile_domain'),10,4);
+
+		add_action('updated_post_meta', array($this,'sync_profile_domain'),10,4);
+
+		add_filter('ltple_profile_home_notice', array($this,'get_profile_home_notice'),10,2);
+
+		add_filter('ltple_list_user-profile_fields', function($fields){
+
+			// domain column before the actions
+
+			$action = array_pop($fields);
+
+			$fields[] = array(
+
+				'field' 		=> 'domain',
+				'sortable' 		=> 'true',
+				'content' 		=> 'Domain',
+				'filter-control'=> 'select',
+			);
+
+			$fields[] = $action;
+
+			return $fields;
+
+		},10,1);
+
+		// html, css and js editors in the home page settings
+
+		add_filter('ltple_layer_code_frontend', function($frontend,$layer){
+
+			return ( !empty($layer->post_type) && $layer->post_type == 'user-profile' ) ? true : $frontend;
+
+		},10,2);
+
 		add_filter('ltple_user_layer_fields', function ($post=null,$metabox){
 
 			if( !empty($post) ){
-				
+
+				if( $post->post_type == 'user-profile' ){
+
+					LTPLE_Client::instance()->layer->userFields[] = array(
+
+						'metabox' 		=> array(
+
+							'name' 		=> 'profile-domain',
+							'title' 	=> 'Domain',
+							'screen'	=> array($post->post_type),
+							'context' 	=> 'advanced',
+							'frontend'	=> true,
+						),
+						'type'			=> 'select',
+						'id'			=> $this->profile_domain_key,
+						'name'			=> $this->profile_domain_key,
+						'label'			=> 'Serve on',
+						'options'		=> array( '' => 'None' ) + $this->get_user_domain_options($post->post_author),
+						'description'	=> 'Domain or subdomain serving this home page. The home page previously served on it is detached.',
+					);
+				}
+
 				if( $post->post_type == 'user-theme' ){
 					
 					// theme variables
@@ -725,9 +738,16 @@ class LTPLE_Domains {
 		// is not profile
 		
 		if( !$this->parent->profile->id > 0 )
-		
+
 			return;
-			
+
+		// home page served on a secondary domain of the profile owner
+
+		if( $this->parent->profile->tab == 'home' && ( $domain = $this->get_current_domain() ) && intval($domain->post_author) == intval($this->parent->profile->id) && $domain->is_primary !== true ){
+
+			return;
+		}
+
 		// get primary domain
 		
 		if( !$primary_domain = $this->get_primary_domain($this->parent->profile->id) )
@@ -743,7 +763,7 @@ class LTPLE_Domains {
                 define('REDIRECTION_DISABLE',true);
             }
             
-			if( $this->parent->user->loggin )
+			if( $this->parent->user->loggedin )
 			
 				return;
 			
@@ -878,7 +898,7 @@ class LTPLE_Domains {
 				'post_status' 	=> 'publish',
 				'orderby' 		=> 'date',
 				'order'         => 'ASC',
-				//'numberposts' => -1,
+				'numberposts'	=> -1,
 				
 			))){
 				
@@ -1182,7 +1202,7 @@ class LTPLE_Domains {
 						}
 					}
 					
-					if( $domain->is_primary === true ){
+					if( $this->is_domain_home($domain,$user_id) ){
 						
 						$this->set_user_profile();
 					}
@@ -1191,7 +1211,7 @@ class LTPLE_Domains {
 						include($this->parent->views . '/profile/card.php');
 					}
 				}
-				elseif( $domain->is_primary === true ){
+				elseif( $this->is_domain_home($domain,$user_id) ){
 					
 					$this->set_user_profile();
 				}
@@ -1254,10 +1274,175 @@ class LTPLE_Domains {
 
             echo $this->parent->layer->render_output($layer);
 		}
+		elseif( !empty($layer) && !empty($this->parent->user->ID) && intval($layer->post_author) == intval($this->parent->user->ID) ){
+
+			echo 'This page is a draft, publish it to make it visible.';
+		}
 		else{
-			
+
 			include($this->parent->views . '/profile/card.php');
 		}
+	}
+
+	public function is_domain_home($domain,$user_id){
+
+		if( $domain->is_primary === true ){
+
+			return true;
+		}
+		elseif( $this->uri == '/' ){
+
+			// secondary domain root serves the home page attached to it
+
+			if( $this->get_domain_profile($domain->ID,$user_id) ){
+
+				return true;
+			}
+			elseif( !empty($this->parent->user->ID) && intval($this->parent->user->ID) == intval($user_id) ){
+
+				return true; // owner gets the setup notice
+			}
+		}
+
+		return false;
+	}
+
+	public function is_profile_visible($layer){
+
+		if( !empty($layer->post_status) && $layer->post_status == 'publish' ){
+
+			return true;
+		}
+
+		return LTPLE_Editor::instance()->is_preview();
+	}
+
+	public function get_user_domain_options($user_id){
+
+		$options = array();
+
+		if( $list = $this->get_user_domain_list($user_id) ){
+
+			foreach( $list as $domains ){
+
+				foreach( $domains as $domain ){
+
+					$options[$domain->ID] = $domain->post_title . ( $domain->is_primary ? ' (primary)' : '' );
+				}
+			}
+		}
+
+		return $options;
+	}
+
+	public function get_profile_domain($user_id){
+
+		if( ( $domain = $this->get_current_domain() ) && intval($domain->post_author) == intval($user_id) ){
+
+			return $domain;
+		}
+
+		return $this->get_primary_domain($user_id,'object');
+	}
+
+	public function get_domain_profile($domain_id,$user_id=0,$status='publish'){
+
+		if( empty($domain_id) ) return false;
+
+		$args = array(
+
+			'post_type' 	=> 'user-profile',
+			'post_status' 	=> $status,
+			'post_parent' 	=> 0,
+			'orderby' 		=> 'modified',
+			'order' 		=> 'DESC',
+			'numberposts' 	=> 1,
+			'meta_query' 	=> array(
+
+				array(
+
+					'key' 	=> $this->profile_domain_key,
+					'value' => intval($domain_id),
+				),
+			),
+		);
+
+		if( !empty($user_id) ){
+
+			$args['author'] = intval($user_id);
+		}
+
+		if( $posts = get_posts($args) ){
+
+			return $posts[0];
+		}
+
+		return false;
+	}
+
+	public function sync_profile_domain($meta_id,$post_id,$meta_key,$meta_value){
+
+		if( $meta_key != $this->profile_domain_key ) return;
+
+		if( !$post = get_post($post_id) ) return;
+
+		if( $post->post_type != 'user-profile' || intval($post->post_parent) > 0 ) return; // versions keep their copy
+
+		$domain_id = intval($meta_value);
+
+		if( empty($domain_id) ) return;
+
+		$domain = get_post($domain_id);
+
+		if( empty($domain) || $domain->post_type != 'user-domain' || $domain->post_status != 'publish' || intval($domain->post_author) != intval($post->post_author) ){
+
+			delete_post_meta($post_id,$this->profile_domain_key);
+
+			return;
+		}
+
+		// detach the home page previously served on this domain
+
+		if( $ids = get_posts(array(
+
+			'post_type' 	=> 'user-profile',
+			'post_status' 	=> 'any',
+			'post_parent' 	=> 0,
+			'post__not_in' 	=> array($post_id),
+			'fields' 		=> 'ids',
+			'numberposts' 	=> -1,
+			'meta_query' 	=> array(
+
+				array(
+
+					'key' 	=> $this->profile_domain_key,
+					'value' => $domain_id,
+				),
+			),
+		))){
+
+			foreach( $ids as $id ){
+
+				delete_post_meta($id,$this->profile_domain_key);
+			}
+		}
+	}
+
+	public function get_profile_home_notice($notice,$user_id){
+
+		if( !empty($notice) ) return $notice;
+
+		if( !$domain = $this->get_profile_domain($user_id) ){
+
+			return 'You have no domain yet, <a href="' . $this->parent->urls->domains . '">add a domain</a> and attach a home page to it.';
+		}
+
+		if( $draft = $this->get_domain_profile($domain->ID,$user_id,'draft') ){
+
+			return 'The home page attached to ' . esc_html($domain->post_title) . ' is a draft, <a href="' . esc_url(LTPLE_Editor::instance()->get_layer($draft->ID)->urls['settings']) . '">publish it</a> to make it visible.';
+		}
+
+		return 'No home page is attached to ' . esc_html($domain->post_title) . ', <a href="' . $this->parent->urls->profile . '?list=user-profile">attach one</a> from your Home Pages.';
 	}
 	
 	public function set_user_profile(){
@@ -1523,30 +1708,55 @@ class LTPLE_Domains {
 	}
 
 	public function get_user_profile($user_id){
-		
-		if( $posts = get_posts( array(
-			
-			'post_type' 	=> 'user-profile',
-			'post_status' 	=> array('publish','draft'),
-			'author' 		=> $user_id,
-		))){
-			
-			$layer = LTPLE_Editor::instance()->get_layer($posts[0]);
 
-			if( empty($layer->html) ){
-				
-				if( $default_id = LTPLE_Client::instance()->layer->get_default_id($layer->ID) ){
-					
-					$layer->html 	= get_post_meta($default_id,'layerContent',true);
-					$layer->css 	= get_post_meta($default_id,'layerCss',true);
-					$layer->js 		= get_post_meta($default_id,'layerJs',true);
+		if( !isset($this->userProfiles[$user_id]) ){
+
+			$post = false;
+
+			// a specific home page requested by its owner, an admin or a preview
+
+			if( !empty($this->parent->profile->tabSlug) && ( LTPLE_Editor::instance()->is_preview() || current_user_can('administrator') || ( !empty($this->parent->user->ID) && intval($this->parent->user->ID) == intval($user_id) ) ) ){
+
+				if( $posts = get_posts(array(
+
+					'name' 			=> sanitize_title($this->parent->profile->tabSlug),
+					'post_type' 	=> 'user-profile',
+					'post_status' 	=> array('publish','draft'),
+					'post_parent' 	=> 0,
+					'author' 		=> $user_id,
+					'numberposts' 	=> 1,
+				))){
+
+					$post = $posts[0];
 				}
 			}
-			
-			return $layer;
-		}	
 
-		return false;
+			// the home page attached to the domain
+
+			if( empty($post) && ( $domain = $this->get_profile_domain($user_id) ) ){
+
+				$post = $this->get_domain_profile($domain->ID,$user_id,array('publish','draft'));
+			}
+
+			$layer = false;
+
+			if( !empty($post) && ( $layer = LTPLE_Editor::instance()->get_layer($post) ) ){
+
+				if( empty($layer->html) ){
+
+					if( $default_id = LTPLE_Client::instance()->layer->get_default_id($layer->ID) ){
+
+						$layer->html 	= get_post_meta($default_id,'layerContent',true);
+						$layer->css 	= get_post_meta($default_id,'layerCss',true);
+						$layer->js 		= get_post_meta($default_id,'layerJs',true);
+					}
+				}
+			}
+
+			$this->userProfiles[$user_id] = $layer;
+		}
+
+		return $this->userProfiles[$user_id];
 	}
 	
 	public function get_user_profile_html($html,$user_id){
@@ -1577,7 +1787,7 @@ class LTPLE_Domains {
 		
 			$layer_type = $this->parent->layer->get_layer_type($layer);
 			
-			if( $layer_type->storage == 'user-profile' && $layer->post_status == 'publish' ){
+			if( $layer_type->storage == 'user-profile' && $this->is_profile_visible($layer) ){
 			
 				$this->parent->layer->set_layer($layer,false);
 			
@@ -1589,25 +1799,22 @@ class LTPLE_Domains {
 	}
 	
 	public function get_user_profile_css($css,$user_id){
-		
-		if( $layer = $this->get_user_profile($user_id) ){
-			
-			if( $layer->post_status == 'publish' ){
-			
-				$css = $layer->css;
-			}
+
+		if( ( $layer = $this->get_user_profile($user_id) ) && $this->is_profile_visible($layer) ){
+
+			$css = $layer->css;
 		}
-		
+
 		return $css;
 	}
 	
 	public function get_user_profile_js($js,$user_id){
-		
-		if( $layer = $this->get_user_profile($user_id) ){
-			
+
+		if( ( $layer = $this->get_user_profile($user_id) ) && $this->is_profile_visible($layer) ){
+
 			$js = $layer->js;
 		}
-		
+
 		return $js;
 	}
 	
@@ -2533,9 +2740,43 @@ class LTPLE_Domains {
 	}
 	
 	public function get_user_profile_rows($request){
-		
+
 		$page_rows = [];
-		
+
+		if( $posts = get_posts(array(
+
+			'post_type' 		=> 'user-profile',
+			'post_status' 		=> array('publish','draft'),
+			'post_parent' 		=> 0,
+			'author' 			=> $this->parent->user->ID,
+			'posts_per_page'	=> -1,
+
+		))){
+
+			$domains = $this->get_user_domain_options($this->parent->user->ID);
+
+			foreach( $posts as $post ){
+
+				$layer_type = $this->parent->layer->get_layer_type($post);
+
+				if( !empty($layer_type->name) ){
+
+					$domain_id = intval(get_post_meta($post->ID,$this->profile_domain_key,true));
+
+					$row = [];
+
+					$row['preview'] 	= '<div class="thumb_wrapper" style="background:url(' . $this->parent->layer->get_thumbnail_url($post) . ');background-size:cover;background-repeat:no-repeat;background-position:center center;width:100%;display:inline-block;"></div>';
+					$row['name'] 		= ucfirst($post->post_title);
+					$row['type'] 		= $layer_type->name;
+					$row['domain'] 		= isset($domains[$domain_id]) ? esc_html($domains[$domain_id]) : '&mdash;';
+					$row['status'] 		= $this->parent->layer->parse_layer_status($post->post_status);
+					$row['action'] 		= $this->parent->layer->get_action_buttons($post,$layer_type);
+
+					$page_rows[] = $row;
+				}
+			}
+		}
+
 		return $page_rows;
 	}
 	
