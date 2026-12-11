@@ -1315,7 +1315,7 @@ class LTPLE_Domains {
 
 				foreach( $domains as $domain ){
 
-					$options[$domain->ID] = $domain->post_title . ( $domain->is_primary ? ' (primary)' : '' );
+					$options[$domain->ID] = $domain->post_title;
 				}
 			}
 		}
