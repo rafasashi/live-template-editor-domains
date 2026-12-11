@@ -122,18 +122,6 @@ class LTPLE_Domains {
 			
 		},9999999,1);
 
-		//Add Custom API Endpoints
-		
-		add_action('rest_api_init', function(){
-			
-			register_rest_route( 'ltple-list/v1', '/user-profile/', array(
-				
-				'methods' 	=> 'GET',
-				'callback' 	=> array($this,'get_panel_rows'),
-				'permission_callback' => '__return_true',
-			));
-		});
-		
 		// social icons in profile
 		
 		add_action('ltple_before_social_icons', array( $this, 'get_social_icons'));		
