@@ -323,7 +323,7 @@ class LTPLE_Domains {
 
 			// home pages, each can be attached to a domain from its settings
 
-			$section .='<li'.( ( $currentTab == 'home-page' || $currentTab == 'user-profile' ) ? ' class="active"' : '' ).'><a href="'.$this->parent->urls->profile . '?list=user-profile"><span class="fa fa-house-user"></span> Home Pages</a></li>';
+			$section .='<li'.( ( $currentTab == 'home-page' || $currentTab == 'user-profile' ) ? ' class="active"' : '' ).'><a href="'.$this->parent->urls->profile . '?list=user-profile"><span class="fa fa-house-user"></span> Home Page</a></li>';
 			
 			return $section;
 			
