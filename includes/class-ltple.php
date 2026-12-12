@@ -4,6 +4,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class LTPLE_Domains {
 
+	public $sitemap_filtering = false;
+
 	/**
 	 * The single instance of LTPLE_Domains.
 	 * @var 	object
@@ -354,7 +356,9 @@ class LTPLE_Domains {
 		
 		add_filter('wp_sitemaps_users_query_args',array($this,'filter_sitemaps_users_query_args'),99999,1);
 		
-		add_filter('wp_sitemaps_posts_entry',array($this,'filter_sitemaps_posts_entry'),0,3);
+		add_filter('wp_sitemaps_posts_pre_url_list',array($this,'filter_sitemaps_posts_pre_url_list'),10,3);
+		
+		add_filter('wp_sitemaps_users_pre_url_list',array($this,'filter_sitemaps_users_pre_url_list'),10,2);
 		
 		// feeds
 		
@@ -1252,11 +1256,17 @@ class LTPLE_Domains {
 			}
 			else{
 				
+				status_header(404);
+				nocache_headers();
+				
 				echo 'Wrong domain request uri...';
 				exit;					
 			}
 		}
 		elseif( !defined('REW_LTPLE') || REW_LTPLE != 'client' ){
+			
+			status_header(404);
+			nocache_headers();
 			
 			echo 'This domain is not registered yet...';
 			exit;
@@ -1658,7 +1668,7 @@ class LTPLE_Domains {
 							
 						$content .= '<a href="' . $this->parent->request->proto . $domain->post_title . '" style="margin:5px;display:inline-block;" ref="dofollow">';
 							
-							$content .= '<img src="' . $this->parent->settings->options->social_icon . '" style="height:30px;width:30px;border-radius:250px;" />';
+							$content .= '<img src="' . $this->parent->settings->options->social_icon . '" alt="' . esc_attr( get_bloginfo('name') ) . '" style="height:30px;width:30px;border-radius:250px;" />';
 							
 						$content .= '</a>';
 					}
@@ -2698,7 +2708,7 @@ class LTPLE_Domains {
 			
 			foreach( $post_types as $slug => $post_type ){
 				
-				if( strpos($slug,'user-') !== 0 ){
+				if( strpos($slug,'user-') !== 0 || $slug == 'user-theme' ){
 					
 					unset($post_types[$slug]);
 				}
@@ -2751,21 +2761,46 @@ class LTPLE_Domains {
 		return $args;
 	}
 	
-	public function filter_sitemaps_posts_entry($entry, $post, $post_type){
+	public function filter_sitemaps_posts_pre_url_list($url_list, $post_type, $page_num){
 		
-		if( isset($entry['loc']) ){
+		return $this->get_sitemap_host_url_list($url_list, 'posts', $page_num, $post_type);
+	}
+	
+	public function filter_sitemaps_users_pre_url_list($url_list, $page_num){
 		
-			$host = parse_url($entry['loc'],PHP_URL_HOST);
+		return $this->get_sitemap_host_url_list($url_list, 'users', $page_num, '');
+	}
+	
+	public function get_sitemap_host_url_list($url_list, $provider_name, $page_num, $object_subtype){
+		
+		// a sitemap can only list urls of its own host: drop the entries served on another domain
+		
+		if( null !== $url_list || $this->sitemap_filtering === true || !function_exists('wp_sitemaps_get_server') ){
 			
-			if( $_SERVER['HTTP_HOST'] != $host ){
-				
-				// TODO replace url by similar content or search page results
-				
-				$entry['loc'] = WP_HOME . '#' . $post->ID;
-			}
+			return $url_list;
 		}
 		
-		return $entry;
+		$provider = wp_sitemaps_get_server()->registry->get_provider($provider_name);
+		
+		if( empty($provider) ){
+			
+			return $url_list;
+		}
+		
+		$this->sitemap_filtering = true;
+		
+		$url_list = $provider->get_url_list($page_num, $object_subtype);
+		
+		$this->sitemap_filtering = false;
+		
+		$host = $_SERVER['HTTP_HOST'];
+		
+		$url_list = array_filter($url_list, function($entry) use($host){
+			
+			return empty($entry['loc']) || parse_url($entry['loc'], PHP_URL_HOST) == $host;
+		});
+		
+		return array_values($url_list);
 	}
 	
 	public function filter_feed_query( $query ) {

@@ -5,13 +5,21 @@
 							
 	$disclaimer  = '<!DOCTYPE html>';
 	
-	$disclaimer .= '<html>';
+	$disclaimer .= '<html ' . get_language_attributes() . '>';
 	
+	$disclaimer .= '<head>';
+	
+		$disclaimer .= '<meta charset="UTF-8">';
+		
+		$disclaimer .= '<meta name="viewport" content="width=device-width, initial-scale=1">';
+		
 		$disclaimer .= '<meta name="robots" content="noindex">';
+		
+		$disclaimer .= '<title>' . esc_html( get_bloginfo('name') ) . '</title>';
 		
 		$disclaimer .= '<link rel="stylesheet" href="'.$this->parent->assets_url . 'css/bootstrap.min.css'.'">';
 	
-	$disclaimer .= '</html>';
+	$disclaimer .= '</head>';
 	
 	$disclaimer .= '<body style="background:#000;">';
 	
@@ -19,7 +27,7 @@
 	
 			$disclaimer .= '<div id="logo_wrapper" style="box-shadow:inset 0px 0px 3px #000000;background:#fff;display:inline-block;padding:30px 10px;border-radius:250px;height:100px;width:100px;margin-top:15px;">';
 	
-				$disclaimer .= '<img style="width:100%;" src="' . $this->parent->settings->options->logo_url . '" />';
+				$disclaimer .= '<img style="width:100%;" src="' . esc_url($this->parent->settings->options->logo_url) . '" alt="' . esc_attr( get_bloginfo('name') ) . '" />';
 	
 			$disclaimer .= '</div>';
 	
@@ -48,7 +56,7 @@
 					
 						$disclaimer .= '<button id="agreeBtn" class="btn btn-success">' . $agreeButton . '</button>';
 					
-						$disclaimer .= '<a id="disagreeBtn" href="https://google.com" ref="nofollow" class="btn btn-danger">' . $disagreeButton . '</a>';
+						$disclaimer .= '<a id="disagreeBtn" href="https://google.com" rel="nofollow" class="btn btn-danger">' . $disagreeButton . '</a>';
 						
 					$disclaimer .= '</div>';
 					
@@ -87,5 +95,7 @@
 		$disclaimer .= '</script>';		
 	
 	$disclaimer .= '</body>';
+	
+	$disclaimer .= '</html>';
 
 	die($disclaimer);
