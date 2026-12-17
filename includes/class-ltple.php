@@ -294,6 +294,12 @@ class LTPLE_Domains {
 
 		},10,1);
 		
+		add_filter('ltple_show_theme_footer',function($show){
+			
+			return $this->parent->urls->current_url_in('domains') ? false : $show;
+			
+		},10,1);
+		
 		add_filter('ltple_dashboard_manage_sidebar',function($section,$currentTab,$output){
 
 			$section .= '<li><a href="'.$this->parent->urls->domains . '"><span class="fa fa-globe"></span> My Domain</a></li>';
