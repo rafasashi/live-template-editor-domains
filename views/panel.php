@@ -22,7 +22,7 @@
 	
 	echo'<div id="panel" class="wrapper">';
 
-		echo '<div id="sidebar">';
+		echo '<div id="sidebar"' . ( method_exists($this->parent->dashboard,'get_sidebar_attributes') ? $this->parent->dashboard->get_sidebar_attributes() : '' ) . '>';
 
 			echo '<ul class="nav nav-tabs tabs-left">';
 				

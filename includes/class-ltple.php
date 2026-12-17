@@ -310,7 +310,7 @@ class LTPLE_Domains {
 					
 			if( !empty($section) ){
 
-				$sidebar .= '<li class="gallery_type_title">Webite</li>';
+				$sidebar .= '<li class="gallery_type_title">Website</li>';
 				
 				$sidebar .= $section;
 			}
