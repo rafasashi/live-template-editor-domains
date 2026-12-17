@@ -300,6 +300,8 @@ class LTPLE_Domains {
 			
 		},10,1);
 		
+		add_filter('ltple_search_pages', array( $this, 'add_search_pages' ),10,1);
+		
 		add_filter('ltple_dashboard_manage_sidebar',function($section,$currentTab,$output){
 
 			$section .= '<li><a href="'.$this->parent->urls->domains . '"><span class="fa fa-globe"></span> My Domain</a></li>';
@@ -1769,6 +1771,44 @@ class LTPLE_Domains {
 		}
 		
 		$this->parent->urls->domains = $this->parent->urls->home . '/' . $slug . '/';		
+	}
+	
+	public function add_search_pages($pages){
+		
+		$pages[] = array(
+		
+			'title' 	=> 'Domain Name',
+			'url' 		=> $this->parent->urls->domains,
+			'icon' 		=> 'fa fa-globe',
+			'section' 	=> 'Website',
+			'keywords' 	=> array('my domain', 'subdomain', 'url', 'dns', 'website address', 'connect a domain'),
+		);
+		
+		$pages[] = array(
+		
+			'title' 	=> 'Home Page',
+			'url' 		=> $this->parent->urls->profile . '?list=user-profile',
+			'icon' 		=> 'fa fa-house-user',
+			'section' 	=> 'Website',
+			'keywords' 	=> array('website', 'landing page', 'front page', 'site'),
+		);
+		
+		$storage_count = $this->parent->layer->count_layers_by_storage();
+		
+		if( !empty($storage_count['user-page']) ){
+			
+			$pages[] = array(
+			
+				'title' 	=> 'Static Pages',
+				'url' 		=> $this->parent->urls->profile . '?list=user-page',
+				'icon' 		=> 'fas fa-file-alt',
+				'section' 	=> 'Website',
+				'keywords' 	=> array('website', 'content', 'about', 'contact', 'site'),
+			);
+			
+		}
+		
+		return $pages;
 	}
 	
 	public function get_sidebar_content($sidebar,$currentTab,$output){
