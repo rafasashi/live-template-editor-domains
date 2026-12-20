@@ -528,6 +528,10 @@ class LTPLE_Domains_Admin_API {
 	 */
 	public function save_meta_boxes ( $post_id = 0 ) {
 
+		// only the wp-admin edit form of this post sends every field: any other save (front-end editor, api, versioning, wp_update_post) would blank the fields it does not send
+
+		if( !is_admin() || !isset($_POST['action']) || $_POST['action'] !== 'editpost' || !isset($_POST['post_ID']) || intval($_POST['post_ID']) !== intval($post_id) ) return;
+
 		if( !$post_id || isset($_POST['_inline_edit']) || isset($_GET['bulk_edit']) ) return;
 
 		$post_type = get_post_type( $post_id );
