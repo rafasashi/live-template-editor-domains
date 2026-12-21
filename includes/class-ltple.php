@@ -168,6 +168,9 @@ class LTPLE_Domains {
 		add_filter('ltple_api_layer_plan_option_total', array( $this, 'filter_api_layer_plan_option_total'),10,2);
 		
 		add_filter('ltple_plan_table_services', array( $this, 'add_plan_table_attributes'),10,2);
+
+		add_filter('ltple_plans_table_fields', array( $this, 'add_plans_table_fields'),10,1);
+		add_filter('ltple_plans_table_item', array( $this, 'add_plans_table_item'),10,2);
 		add_filter('ltple_plan_subscribed', array( $this, 'handle_subscription_plan'),10);
 		
 		add_filter('ltple_user_plan_option_total', array( $this, 'add_user_plan_option_total'),10,2);
@@ -2442,6 +2445,48 @@ class LTPLE_Domains {
 		return $html;
 	}	
 	
+	/**
+	 * Domains and Subdomains columns of the [subscription-plans-table] shortcode
+	 */
+
+	public function add_plans_table_fields( $fields ){
+
+		$fields[] = array(
+
+			'field' 		=> 'domains',
+			'sortable' 		=> 'true',
+			'sorter'        => 'numericSorter',
+			'content' 		=> 'Domains',
+			'filter-control'=> 'input',
+			'position'      => 40,
+		);
+
+		$fields[] = array(
+
+			'field' 		=> 'subdomains',
+			'sortable' 		=> 'true',
+			'sorter'        => 'numericSorter',
+			'content' 		=> 'Subdomains',
+			'filter-control'=> 'input',
+			'position'      => 41,
+		);
+
+		return $fields;
+	}
+
+	public function add_plans_table_item( $item, $plan ){
+
+		$domains = !empty($plan['info']['total_domain_amount']) ? intval($plan['info']['total_domain_amount']) : 0;
+
+		$subdomains = !empty($plan['info']['total_subdomain_amount']) ? intval($plan['info']['total_subdomain_amount']) : 0;
+
+		$item['domains'] = $domains > 0 ? $domains . ' domain' . ( $domains != 1 ? 's' : '' ) : '';
+
+		$item['subdomains'] = $subdomains > 0 ? $subdomains . ' subdomain' . ( $subdomains != 1 ? 's' : '' ) : '';
+
+		return $item;
+	}
+
 	public function sum_domain_amount( &$total_domain_amount=0, $options){
 		
 		if( isset($options['domain_amount']) ){
