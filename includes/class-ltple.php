@@ -1194,6 +1194,14 @@ class LTPLE_Domains {
 			
 			$user_id = intval($domain->post_author);
 			
+			// domain merged into the primary one
+
+			if( $url = $this->get_merged_domain_url($domain,$user_id) ){
+
+				wp_redirect($url,301);
+				exit;
+			}
+
 			// request uri
 
 			$request_uri = $_SERVER['REQUEST_URI'];
@@ -1328,6 +1336,23 @@ class LTPLE_Domains {
 
 			include($this->parent->views . '/profile/card.php');
 		}
+	}
+
+	/**
+	 * Same page on the primary domain for a secondary domain with the meta domainMerged
+	 */
+
+	public function get_merged_domain_url($domain,$user_id){
+
+		if( $domain->is_primary === true || !empty($_GET['preview']) || get_post_meta($domain->ID,'domainMerged',true) !== 'on' ) return false;
+
+		if( !$primary = $this->get_primary_domain($user_id,'object') ) return false;
+
+		if( $primary->ID == $domain->ID ) return false;
+
+		$uri = !empty($_SERVER['REQUEST_URI']) ? '/' . ltrim($_SERVER['REQUEST_URI'],'/') : '/';
+
+		return untrailingslashit($this->get_primary_domain($user_id)) . $uri;
 	}
 
 	public function is_domain_home($domain,$user_id){
