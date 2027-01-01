@@ -1194,6 +1194,14 @@ class LTPLE_Domains {
 			
 			$user_id = intval($domain->post_author);
 			
+			// product moved to another member
+
+			if( $url = $this->get_moved_product_url($domain,$user_id) ){
+
+				wp_redirect($url,301);
+				exit;
+			}
+
 			// domain merged into the primary one
 
 			if( $url = $this->get_merged_domain_url($domain,$user_id) ){
@@ -1336,6 +1344,43 @@ class LTPLE_Domains {
 
 			include($this->parent->views . '/profile/card.php');
 		}
+	}
+
+	/**
+	 * Current address of a published product which belongs now to another member than the domain owner
+	 */
+
+	public function get_moved_product_url($domain,$user_id){
+
+		if( !empty($_GET['preview']) || empty($_SERVER['REQUEST_URI']) ) return false;
+
+		$path = (string) parse_url('http://localhost/' . ltrim($_SERVER['REQUEST_URI'],'/'),PHP_URL_PATH);
+
+		if( !preg_match('#^/store/([^/]+)/?$#',$path,$match) ) return false;
+
+		$products = get_posts(array(
+
+			'post_type' 		=> 'user-product',
+			'post_status' 		=> 'publish',
+			'name' 				=> sanitize_title($match[1]),
+			'posts_per_page' 	=> -1,
+			'suppress_filters' 	=> true,
+		));
+
+		if( empty($products) ) return false;
+
+		foreach( $products as $product ){
+
+			if( intval($product->post_author) == intval($user_id) ) return false;
+		}
+
+		$product = $products[0];
+
+		if( !$primary = $this->get_primary_domain($product->post_author,'object') ) return false;
+
+		if( $primary->ID == $domain->ID ) return false;
+
+		return untrailingslashit($this->get_primary_domain($product->post_author)) . '/store/' . $product->post_name . '/';
 	}
 
 	/**
